@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>qapGen</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  рабочий инструмент: тихая галерея + инструкция, ничего лишнего
+   IDEA   стол фотолаборатории: слева плёнка с кадрами, в центре отпечаток на чёрном, справа приборная панель
+   PICTURE сам кадр, крупно на чёрном; три варианта — контактная полоска под ним
+   COLOUR чёрная земля, панели #0b0b0b/#121212, чернила #fffefa, серые подписи, одна тёплая точка 2700K для «живого»
+   TYPE   Inter Tight 400/500/600
+   LAYOUT Мак: три колонки в один экран; телефон: кадр сверху, вкладки снизу, панели под кадром */
+:root{--bg:#000;--p0:#0a0a0a;--p1:#111;--p2:#181818;--p3:#222;--p4:#2c2c2c;--line:#1f1f1f;--line2:#2e2e2e;--ink:#fffefa;--ink2:#d6d6d3;--mut:#8b8b88;--dim:#5e5e5c;--amb:#ffa757;--bad:#ff7a66;--f:"Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark;--top:56px;--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--f);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+.tab{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* кнопки */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--p2);font-weight:500;white-space:nowrap;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--p3);border-color:#3a3a3a}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:var(--ink);color:#000;border-color:var(--ink)}
+.btn.pri:hover{background:#e9e8e4}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ink2)}
+.btn.ghost:hover{background:var(--p2)}
+.btn.wide{width:100%}
+.btn svg{width:16px;height:16px;flex:none}
+.ico{width:34px;padding:0}
+.chip{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 10px;border-radius:99px;background:var(--p1);border:1px solid var(--line);color:var(--mut);font-size:12.5px;white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
+.dot.on{background:var(--amb);box-shadow:0 0 0 3px rgba(255,167,87,.16)}
+.dot.ok{background:var(--ink)}
+.dot.bad{background:var(--bad)}
+
+/* каркас */
+.app{height:100%;display:grid;grid-template-columns:276px minmax(0,1fr) 344px;grid-template-rows:var(--top) minmax(0,1fr)}
+.bar{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 14px 0 18px;border-bottom:1px solid var(--line);background:var(--p0)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;letter-spacing:-.01em}
+.brand svg{width:26px;height:26px}
+.crumb{flex:1;display:flex;align-items:center;gap:8px;color:var(--mut);overflow:hidden;white-space:nowrap}
+.crumb b{color:var(--ink2);font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.barr{display:flex;align-items:center;gap:8px}
+#bPhone{position:relative}
+#bPhone .badge{position:absolute;top:-6px;right:-6px}
+.sendbox{margin:4px 0 14px}
+</style>
+</head>
+<body>
+<div class="app" id="app" data-m="lib">
+
+<header class="bar">
+  <div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="31" fill="#000"/><circle cx="50" cy="50" r="36" fill="none" stroke="#fffefa" stroke-width="5"/><circle cx="73.1" cy="22.4" r="7" fill="#ffa757"/></svg>qapGen</div>
+  <div class="crumb" id="crumb"><span>свет на чёрном</span></div>
+  <div class="barr">
+    <span class="chip" id="mchip" title="Модель, которая вырезает объект"><i class="dot on" id="mdot"></i><span id="mstate">вырез: загрузка</span></span>
+    <button class="btn ghost ico hm" id="bKeys" type="button" title="Клавиши" aria-label="Клавиши">?</button>
+    <button class="btn ghost" id="bInstall" type="button" hidden>Установить</button>
+    <button class="btn" id="bPhone" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg><span class="hm">С телефона</span><i class="badge" id="inBadge" hidden></i></button>
+    <button class="btn pri" id="bQuick" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg><span class="hm">Скачать</span></button>
+  </div>
+</header>
+
+<style>
+/* библиотека */
+.lib{display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--p0);overflow:hidden}
+.lhead{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 10px 18px}
+.lhead h2{margin:0;font-size:13px;font-weight:600;color:var(--ink2)}
+.lhead h2 span{color:var(--dim);font-weight:500;margin-left:6px}
+.lscroll{flex:1;overflow-y:auto;padding:0 10px 12px;scrollbar-width:thin;scrollbar-color:#2a2a2a transparent}
+.pc{position:relative;display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;padding:8px;border-radius:10px;border:1px solid transparent}
+.pc:hover{background:var(--p1)}
+.pc.sel{background:var(--p2);border-color:var(--line2)}
+.pc>button.pm{position:absolute;inset:0;border:0;background:none;border-radius:10px}
+.pt{width:52px;height:64px;border-radius:5px;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px var(--line)}
+.pt canvas,.pt img{width:100%;height:100%;object-fit:cover;display:block}
+.pn{font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:20px}
+.ps{font-size:12px;color:var(--mut);display:flex;align-items:center;gap:6px;margin-top:2px;white-space:nowrap;overflow:hidden}
+.pbar{height:2px;background:var(--line2);border-radius:2px;margin-top:7px;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:var(--amb);transition:width .3s}
+.px{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:6px;border:0;background:transparent;color:var(--dim);display:flex;align-items:center;justify-content:center;opacity:0;z-index:1}
+.pc:hover .px,.pc.sel .px,.px:focus-visible{opacity:1}
+.px:hover{background:var(--p3);color:var(--ink)}
+.lempty{margin:6px 8px 14px;padding:18px 16px;border:1px dashed var(--line2);border-radius:10px;color:var(--mut);font-size:13px}
+.lfoot{display:flex;gap:6px;padding:10px 12px 12px;border-top:1px solid var(--line)}
+.lfoot .btn{flex:1;height:32px;font-size:13px;padding:0 8px}
+.inbox{margin:4px 0 12px;padding:12px;border-radius:12px;background:var(--p1);border:1px solid var(--line)}
+.ihead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.ihead b{font-size:13px;font-weight:600}
+.ihead span{color:var(--mut);font-size:12px}
+.igrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.it{position:relative;aspect-ratio:4/5;border-radius:5px;overflow:hidden;background:#000;border:0;padding:0}
+.it img{width:100%;height:100%;object-fit:cover;display:block}
+.it.taken img{opacity:.35}
+.it .ck{position:absolute;right:4px;bottom:4px;width:16px;height:16px;border-radius:50%;background:var(--ink);color:#000;font-size:11px;line-height:16px;text-align:center}
+.iacts{display:flex;gap:6px;margin-top:10px;align-items:center}
+.iacts .btn{height:28px;font-size:12.5px;padding:0 10px}
+.sw{position:relative;display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2);cursor:pointer;user-select:none}
+.sw input{appearance:none;-webkit-appearance:none;width:30px;height:18px;border-radius:99px;background:var(--p4);margin:0;position:relative;cursor:pointer;transition:background .15s;flex:none}
+.sw input::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--mut);transition:transform .15s,background .15s}
+.sw input:checked{background:var(--ink)}
+.sw input:checked::after{transform:translateX(12px);background:#000}
+</style>
+<aside class="lib" id="lib" aria-label="Фото">
+  <div class="lhead"><h2>Фото<span id="lcount" class="tab">0</span></h2>
+    <div style="display:flex;gap:6px"><button class="btn ghost ico" id="bAdd" type="button" title="Добавить фото" aria-label="Добавить фото"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
+  <div class="lscroll" id="lscroll">
+    <div class="inbox" id="inbox" hidden>
+      <div class="ihead"><b>С телефона</b><span id="icount" class="tab"></span></div>
+      <div class="igrid" id="igrid"></div>
+      <p class="ps" id="iempty" style="white-space:normal">Пусто. Открой qapGen на телефоне и нажми «Отправить на компьютер».</p>
+      <div class="iacts"><label class="sw"><input type="checkbox" id="autoIn" checked> сразу в работу</label><span style="flex:1"></span><button class="btn ghost" id="iClear" type="button">Очистить</button></div>
+    </div>
+    <div class="sendbox" id="sendbox" hidden>
+      <button class="btn pri wide big" id="bSend" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 19V8m-4.5 4.5L12 8l4.5 4.5M5 4.5h14"/></svg>Отправить на компьютер</button>
+      <p class="ps" style="white-space:normal;margin:8px 2px 0">Фото появятся в qapGen на Маке, во «Входящих».</p>
+      <div class="sent" id="sent"></div>
+    </div>
+    <div id="plist"></div>
+    <div class="lempty" id="lempty">Здесь будут твои фото. Перетащи их в окно или нажми «+». Библиотека сохраняется между запусками.</div>
+  </div>
+  <div class="lfoot"><button class="btn" id="bZip" type="button" disabled>Скачать все</button><button class="btn" id="bClear" type="button" disabled>Очистить</button></div>
+</aside>
+
+<style>
+/* кадр */
+.stage{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--bg);overflow:hidden}
+.view{position:relative;display:flex;align-items:center;justify-content:center;padding:28px;overflow:hidden}
+.view canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;box-shadow:0 0 0 1px #141414,0 30px 80px rgba(0,0,0,.6)}
+#orig{position:absolute;pointer-events:none}
+.view.signing canvas#big{cursor:grab}
+.view.drag canvas#big{cursor:grabbing}
+.vtags{position:absolute;left:18px;top:16px;display:flex;gap:8px;pointer-events:none}
+.vtag{height:24px;padding:0 10px;border-radius:99px;background:rgba(17,17,17,.86);border:1px solid var(--line2);font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:7px;backdrop-filter:blur(6px)}
+.vtools{position:absolute;right:16px;top:14px;display:flex;gap:6px}
+.vtools .btn{height:30px;font-size:12.5px;padding:0 10px;background:rgba(17,17,17,.86)}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;max-width:420px;padding:20px}
+.empty svg{width:76px;height:76px}
+.empty h1{margin:6px 0 0;font-size:32px;line-height:1.05;letter-spacing:-.025em;font-weight:500}
+.empty p{margin:0;color:var(--mut);font-size:15px}
+.empty .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.empty .btn{height:40px;padding:0 18px}
+.vstrip{display:flex;gap:10px;align-items:stretch;padding:12px 24px 18px;border-top:1px solid var(--line);background:var(--p0);overflow-x:auto}
+.vb{flex:0 0 auto;display:flex;flex-direction:column;gap:7px;padding:6px;border-radius:10px;border:1px solid transparent;background:none;text-align:left}
+.vb:hover{background:var(--p1)}
+.vb[aria-pressed=true]{background:var(--p2);border-color:var(--line2)}
+.vb .vt{height:74px;width:auto;min-width:59px;border-radius:5px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px var(--line)}
+.vb canvas{height:74px;width:auto;display:block}
+.vb span{font-size:12px;color:var(--mut);white-space:nowrap}
+.vb[aria-pressed=true] span{color:var(--ink2)}
+.vb span b{color:var(--ink);font-weight:600;margin-right:4px}
+.vsp{flex:1}
+.cmp{align-self:center}
+.drop{position:fixed;inset:10px;border:2px dashed var(--ink);border-radius:16px;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:500;z-index:50;pointer-events:none}
+</style>
+<main class="stage" id="stage">
+  <div class="view" id="view">
+    <div class="empty" id="vempty">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="31" fill="#000"/><circle cx="50" cy="50" r="36" fill="none" stroke="#fffefa" stroke-width="2.4"/><circle cx="73.1" cy="22.4" r="4.4" fill="#ffa757"/></svg>
+      <h1>Брось фото на чёрное</h1>
+      <p>Вырежу объект, посчитаю три варианта смаза и оценю кадр. Всё считается на этом устройстве.</p>
+      <div class="row"><button class="btn pri" id="bAdd2" type="button">Добавить фото</button><button class="btn" id="bPhone2" type="button">Отправить с телефона</button></div>
+      <p style="font-size:13px">JPG, PNG, WebP, HEIC с iPhone</p>
+    </div>
+    <canvas id="big" width="10" height="10" hidden></canvas>
+    <canvas id="orig" hidden></canvas>
+    <div class="vtags" id="vtags"><span class="vtag" id="tDraft" hidden><i class="dot on"></i>черновик</span><span class="vtag" id="tOrig" hidden>оригинал</span><span class="vtag" id="tAnim" hidden><i class="dot on"></i>анимация</span></div>
+    <div class="vtools" id="vtools" hidden><button class="btn" id="bCmp" type="button" title="Держи, чтобы увидеть оригинал. Клавиша \">До / после</button></div>
+  </div>
+  <div class="vstrip" id="vstrip" hidden></div>
+</main>
+
+<style>
+/* панель */
+.insp{display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--p0);overflow:hidden;position:relative}
+.itabs{display:flex;gap:4px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.itabs button{flex:1;height:32px;border:0;border-radius:8px;background:none;color:var(--mut);font-weight:500}
+.itabs button:hover{color:var(--ink2);background:var(--p1)}
+.itabs button[aria-selected=true]{background:var(--p2);color:var(--ink)}
+.ibody{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#2a2a2a transparent}
+.insp.off .ibody,.insp.off .ifoot,.insp.off .itabs{display:none}
+.ioff{margin:auto;padding:24px;max-width:240px;text-align:center;color:var(--mut);font-size:13.5px}
+.ioff svg{display:block;width:40px;height:40px;margin:0 auto 12px;color:var(--dim)}
+.sec{border-bottom:1px solid var(--line)}
+.sec>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;padding:14px 18px;font-weight:600;font-size:13px;cursor:pointer;user-select:none}
+.sec>summary::-webkit-details-marker{display:none}
+.sec>summary small{font-weight:500;color:var(--mut);font-size:12px;margin-left:auto;margin-right:10px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec>summary svg{width:14px;height:14px;color:var(--dim);transition:transform .15s}
+.sec[open]>summary svg{transform:rotate(180deg)}
+.sb{padding:0 18px 18px;display:flex;flex-direction:column;gap:14px}
+.fl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:12.5px;color:var(--ink2);margin-bottom:6px}
+.fl label,.fl span:first-child{cursor:default}
+.fl output{color:var(--mut);font-variant-numeric:tabular-nums}
+.fl.rst label{cursor:pointer}
+.note{font-size:12.5px;color:var(--mut);margin:0;line-height:1.45}
+.seg{display:flex;padding:3px;gap:2px;border-radius:9px;background:var(--p1);border:1px solid var(--line)}
+.seg button{flex:1;height:28px;border:0;border-radius:6px;background:none;color:var(--mut);font-size:12.5px;font-weight:500;padding:0 6px;white-space:nowrap}
+.seg button:hover{color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--p4);color:var(--ink)}
+.seg button:disabled{opacity:.3;cursor:default}
+.fx{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.fx button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 2px 8px;border-radius:9px;border:1px solid var(--line);background:var(--p1);color:var(--mut);font-size:11.5px}
+.fx button:hover{color:var(--ink2);border-color:var(--line2)}
+.fx button[aria-pressed=true]{background:var(--p3);border-color:#444;color:var(--ink)}
+.fx svg{width:30px;height:22px}
+.dirs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.dirs button{height:34px;border-radius:8px;border:1px solid var(--line);background:var(--p1);color:var(--mut);font-size:16px}
+.dirs button[aria-pressed=true]{background:var(--p4);border-color:#444;color:var(--ink)}
+.tones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tones button{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--p1);color:var(--mut);font-size:12.5px}
+.tones button i{width:12px;height:12px;border-radius:50%;flex:none}
+.tones button[aria-pressed=true]{background:var(--p3);border-color:#444;color:var(--ink)}
+.recs{display:flex;flex-wrap:wrap;gap:6px}
+.rc{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:99px;border:1px solid var(--line2);background:var(--p1);color:var(--ink2);font-size:12.5px}
+.rc:hover{background:var(--p3)}
+.rc.on{background:var(--ink);color:#000;border-color:var(--ink)}
+.rc .rx{margin-right:-4px;opacity:.55;font-size:14px;line-height:1;padding:2px}
+.rc .rx:hover{opacity:1}
+.rrow{display:flex;gap:6px}
+.rrow input{flex:1;height:32px;border-radius:8px;border:1px solid var(--line2);background:var(--p1);padding:0 10px;font-size:13px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0;cursor:pointer;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:linear-gradient(var(--ink),var(--ink)) 0 0/var(--p) 100% no-repeat,#333}
+input[type=range]::-moz-range-track{height:2px;border-radius:2px;background:#333}
+input[type=range]::-moz-range-progress{height:2px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--ink);margin-top:-6px;box-shadow:0 0 0 3px #0a0a0a;transition:transform .1s}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px #0a0a0a}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}
+.off{opacity:.35}
+.ifoot{display:flex;gap:6px;align-items:center;padding:12px;border-top:1px solid var(--line);background:var(--p0)}
+.ifoot .btn.pri{flex:1}
+.curves{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.curves button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px 6px;border-radius:9px;border:1px solid var(--line);background:var(--p1);color:var(--mut);font-size:11px}
+.curves button[aria-pressed=true]{background:var(--p3);border-color:#444;color:var(--ink)}
+.curves svg{width:100%;height:28px}
+.prog{height:3px;border-radius:3px;background:var(--line2);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--amb);transition:width .2s}
+.field{display:flex;flex-direction:column;gap:6px}
+.field span{font-size:12.5px;color:var(--ink2)}
+.field input{height:34px;border-radius:8px;border:1px solid var(--line2);background:var(--p1);padding:0 10px;font-size:13.5px}
+.expv{display:flex;align-items:center;justify-content:center;background:#050505;border:1px solid var(--line);border-radius:10px;height:220px;padding:12px}
+.expv canvas{max-width:100%;max-height:100%;display:block;box-shadow:0 0 0 1px #1c1c1c}
+.kbd{display:inline-block;min-width:20px;padding:0 5px;height:20px;line-height:20px;text-align:center;border-radius:5px;background:var(--p3);color:var(--ink2);font-size:11.5px;font-weight:500}
+</style>
+<aside class="insp off" id="insp" aria-label="Правка">
+  <div class="itabs" role="tablist"><button type="button" role="tab" data-t="edit" aria-selected="true">Правка</button><button type="button" role="tab" data-t="anim" aria-selected="false">Анимация</button><button type="button" role="tab" data-t="exp" aria-selected="false">Экспорт</button></div>
+  <p class="ioff" id="ioff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Здесь появятся настройки кадра, когда выберешь фото.</p>
+  <div class="ibody" id="ibody">
+
+  <section data-pane="edit">
+    <details class="sec" open><summary>Рецепт<small id="sRec"></small><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4 4-4"/></svg></summary>
+      <div class="sb"><div class="recs" id="recs"></div>
+        <div class="rrow"><button class="btn" id="rAll" type="button" disabled>Ко всем фото</button><button class="btn" id="rSave" type="button">Сохранить свой</button></div>
+        <div class="rrow" id="rSaveBox" hidden><input id="rName" type="text" maxlength="40" placeholder="Название рецепта" aria-label="Название рецепта"><button class="btn pri" id="rSaveOk" type="button">Сохранить</button></div>
+        <p class="note" id="rMsg" role="status"></p></div></details>
+
+    <details class="sec" open><summary>Эффект<small id="sFx"></small><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4 4-4"/></svg></summary>
+      <div class="sb">
+        <div class="fx" id="fx">
+          <button type="button" data-v="smear"><svg viewBox="0 0 30 22" fill="currentColor"><rect x="20" y="4" width="8" height="14" rx="1"/><rect x="13" y="6" width="6" height="10" rx="1" opacity=".6"/><rect x="7" y="8" width="5" height="6" rx="1" opacity=".35"/><rect x="2" y="9.5" width="4" height="3" rx="1" opacity=".18"/></svg>смаз</button>
+          <button type="button" data-v="sort"><svg viewBox="0 0 30 22" fill="currentColor"><rect x="3" y="3" width="3" height="16"/><rect x="8" y="6" width="3" height="13" opacity=".8"/><rect x="13" y="9" width="3" height="10" opacity=".6"/><rect x="18" y="12" width="3" height="7" opacity=".4"/><rect x="23" y="15" width="3" height="4" opacity=".25"/></svg>сортинг</button>
+          <button type="button" data-v="slit"><svg viewBox="0 0 30 22" fill="currentColor"><rect x="3" y="2" width="4" height="18"/><rect x="9" y="5" width="4" height="15" opacity=".75"/><rect x="15" y="1" width="4" height="12" opacity=".9"/><rect x="21" y="7" width="4" height="13" opacity=".55"/></svg>щель</button>
+          <button type="button" data-v="hold"><svg viewBox="0 0 30 22" fill="currentColor"><rect x="2" y="3" width="26" height="4" opacity=".9"/><rect x="8" y="9" width="20" height="4" opacity=".5"/><rect x="14" y="15" width="14" height="4" opacity=".75"/></svg>полосы</button>
+          <button type="button" data-v="lines"><svg viewBox="0 0 30 22" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 18C10 18 14 4 28 3"/><path d="M2 20C11 19 16 8 28 7" opacity=".6"/><path d="M2 15C9 14 13 2 26 1" opacity=".4"/></svg>линии</button>
+        </div>
+        <p class="note" id="fxNote"></p>
+        <div id="flowBox"><div class="fl"><span>Рисунок</span></div><div class="seg" id="flow"><button type="button" data-v="wave">поток</button><button type="button" data-v="columns">колонны</button><button type="button" data-v="chaos">хаос</button></div></div>
+        <button class="btn" id="reseed" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg>Другой рисунок</button>
+      </div></details>
+
+    <details class="sec" open><summary>Откуда и куда<small id="sSrc"></small><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4 4-4"/></svg></summary>
+      <div class="sb">
+        <div><div class="fl"><span>Источник</span></div><div class="seg" id="src"><button type="button" data-v="subject">объект</button><button type="button" data-v="light">свет</button><button type="button" data-v="both">оба</button><button type="button" data-v="lum">яркое</button></div></div>
+        <div id="edgeRow"><div class="fl rst"><label for="edge" title="Двойной клик — вернуть авто">Граница объекта</label><output id="o-edge"></output></div><input id="edge" type="range" min="0" max="1" step="0.05"></div>
+        <div id="sensRow"><div class="fl rst"><label for="sens" title="Двойной клик — вернуть авто">Что считать светом</label><output id="o-sens"></output></div><input id="sens" type="range" min="0" max="1" step="0.05"></div>
+        <div id="modeRow"><div class="fl"><span>Объект</span></div><div class="seg" id="mode"><button type="button" data-v="ghost">чёткий, шлейф сзади</button><button type="button" data-v="smear">тоже размазан</button></div></div>
+        <div><div class="fl"><span>Шлейф уходит</span></div><div class="dirs" id="dir"><button type="button" data-v="left" aria-label="влево">←</button><button type="button" data-v="right" aria-label="вправо">→</button><button type="button" data-v="up" aria-label="вверх">↑</button><button type="button" data-v="down" aria-label="вниз">↓</button></div></div>
+      </div></details>
+
+    <details class="sec" open><summary>Форма следа<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4 4-4"/></svg></summary>
+      <div class="sb" id="shape"></div></details>
+
+    <details class="sec" open><summary>Свет и плёнка<small id="sTone"></small><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4 4-4"/></svg></summary>
+      <div class="sb">
+        <div><div class="fl rst"><label for="glow">Свечение</label><output id="o-glow"></output></div><input id="glow" type="range" min="0" max="2" step="0.05"></div>
+        <div><div class="fl rst"><label for="grain">Зерно</label><output id="o-grain"></output></div><input id="grain" type="range" min="0" max="1.5" step="0.05"></div>
+        <div><div class="fl"><span>Тон</span></div><div class="tones" id="tone"><button type="button" data-v="frame"><i style="background:linear-gradient(135deg,#8fa3b8,#c8a27a)"></i>кадр</button><button type="button" data-v="cool"><i style="background:#7f97b5"></i>холод</button><button type="button" data-v="warm"><i style="background:#ffa757"></i>2700K</button></div></div>
+      </div></details>
+
+    <details class="sec" open><summary>Знак на лице<small id="sSign"></small><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m4 6 4 4 4-4"/></svg></summary>
+      <div class="sb">
+        <label class="sw"><input type="checkbox" id="sign"> Закрыть лицо знаком-затмением</label>
+        <div id="srRow"><div class="fl"><label for="sr">Размер</label><output id="o-sr"></output></div><input id="sr" type="range" min="0.02" max="0.25" step="0.005"></div>
+        <p class="note" id="signHint" hidden>Тяни знак прямо по кадру.</p>
+      </div></details>
+  </section>
+
+  <section data-pane="anim" hidden>
+    <div class="sb" style="padding-top:18px">
+      <p class="note">Петля step-print: шлейф вылетает и возвращается. Знак может разойтись на RGB-каналы и собраться в белое.</p>
+      <div><div class="fl"><span>Длина петли</span></div><div class="seg" id="aDur"><button type="button" data-v="2">2 с</button><button type="button" data-v="3">3 с</button><button type="button" data-v="4">4 с</button></div></div>
+      <div><div class="fl"><span>Кривая скорости</span><output id="aCurveName"></output></div><div class="curves" id="aCurve"></div></div>
+      <div><div class="fl"><span>Ступенчатость</span></div><div class="seg" id="aHold"><button type="button" data-v="1">гладко</button><button type="button" data-v="2">×2</button><button type="button" data-v="3">×3</button><button type="button" data-v="4">×4</button></div><p class="note" style="margin-top:6px">×3 — каждый кадр держится три раза, как в step-print. Гладко считается дольше.</p></div>
+      <div><div class="fl"><span>Размер видео</span></div><div class="seg" id="aSide"><button type="button" data-v="720">720</button><button type="button" data-v="1080">1080</button><button type="button" data-v="1440">1440</button></div></div>
+      <label class="sw"><input type="checkbox" id="aRgb" checked> RGB-знак, если знак включён</label>
+      <div class="prog" id="aProg" hidden><i></i></div>
+      <p class="note" id="aMsg" role="status"></p>
+      <div class="rrow"><button class="btn pri" id="aMake" type="button" style="flex:1">Собрать петлю</button><button class="btn" id="aStop" type="button" hidden>Стоп</button></div>
+      <button class="btn" id="aSave" type="button" hidden>Скачать видео</button>
+    </div>
+  </section>
+
+  <section data-pane="exp" hidden>
+    <div class="sb" style="padding-top:18px">
+      <div class="expv"><canvas id="expPrev" width="10" height="10"></canvas></div>
+      <div><div class="fl"><span>Кадр</span></div><div class="seg" id="eFrame"><button type="button" data-v="none">исходный</button><button type="button" data-v="45">4:5</button><button type="button" data-v="11">1:1</button><button type="button" data-v="916">9:16</button><button type="button" data-v="post">пост</button></div>
+        <p class="note" style="margin-top:6px" id="eNote"></p></div>
+      <div id="postBox" class="sb" style="padding:0;gap:10px">
+        <label class="field"><span>Название</span><input id="eTitle" type="text" maxlength="48" placeholder="не смотри"></label>
+        <label class="field"><span>Что и как</span><input id="eL2" type="text" maxlength="60"></label>
+        <label class="field"><span>Номер</span><input id="eNum" type="number" min="1" max="9999" inputmode="numeric"></label>
+      </div>
+      <div><div class="fl"><span>Длинная сторона</span></div><div class="seg" id="eSide"><button type="button" data-v="1280">1280</button><button type="button" data-v="1920">1920</button><button type="button" data-v="2560">2560</button><button type="button" data-v="4096">4096</button></div></div>
+      <div><div class="fl"><span>Формат</span></div><div class="seg" id="eFmt"><button type="button" data-v="png">PNG</button><button type="button" data-v="jpg">JPEG</button></div></div>
+      <p class="note" id="eMsg" role="status"></p>
+      <button class="btn pri" id="eSave" type="button">Скачать этот кадр</button>
+      <button class="btn" id="eZip" type="button">Все фото архивом</button>
+      <p class="note">В архив попадает выбранный вариант каждого фото с этими настройками.</p>
+    </div>
+  </section>
+  </div>
+  <div class="ifoot" id="ifoot">
+    <button class="btn ico" id="bUndo" type="button" title="Отменить (⌘Z)" aria-label="Отменить" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12h-2" transform="translate(0 -3)"/></svg></button>
+    <button class="btn ico" id="bRedo" type="button" title="Вернуть (⇧⌘Z)" aria-label="Вернуть" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 7 5 5-5 5m5-5H10a6 6 0 0 0 0 12h2" transform="translate(0 -3)"/></svg></button>
+    <button class="btn" id="bReset" type="button" title="Вернуть автонастройки варианта">Авто</button>
+    <button class="btn pri" id="bSave" type="button">Скачать</button>
+  </div>
+</aside>
+
+<style>
+/* телефонные вкладки */
+.mtabs{display:none}
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--sb));transform:translate(-50%,20px);opacity:0;background:var(--ink);color:#000;font-weight:500;padding:10px 16px;border-radius:10px;z-index:60;transition:opacity .2s,transform .2s;max-width:min(92vw,520px);text-align:center;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.badge{min-width:18px;height:18px;border-radius:9px;background:var(--amb);color:#000;font-size:11px;font-weight:600;font-style:normal;line-height:18px;text-align:center;padding:0 5px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:70;padding:16px}
+.card{width:min(560px,100%);max-height:calc(100% - 20px);overflow:auto;background:var(--p1);border:1px solid var(--line2);border-radius:16px;padding:24px}
+.card h3{margin:0 0 6px;font-size:22px;font-weight:500;letter-spacing:-.02em;line-height:1.15}
+.card p{margin:0 0 14px;color:var(--ink2)}
+.steps{display:flex;gap:22px;align-items:flex-start;margin:18px 0}
+.steps .ol{flex:1}
+.qr{width:168px;height:168px;background:#fffefa;border-radius:10px;padding:10px;display:flex;align-items:center;justify-content:center}
+.qr canvas,.qr svg{width:100%;height:100%;image-rendering:pixelated}
+.ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px;counter-reset:s}
+.ol li{counter-increment:s;display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;color:var(--ink2)}
+.ol li::before{content:counter(s);width:22px;height:22px;border-radius:50%;background:var(--p3);color:var(--ink);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.url{display:flex;gap:6px;margin-top:4px}
+.url input{flex:1;height:32px;border-radius:8px;border:1px solid var(--line2);background:var(--p0);padding:0 10px;font-size:12.5px;color:var(--mut)}
+.cacts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 16px;align-items:center;margin:16px 0}
+.keys span{color:var(--ink2)}
+.sent{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.srow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px;border-radius:8px;background:var(--p1)}
+.srow img{width:40px;height:50px;object-fit:cover;border-radius:4px;background:#000}
+.srow b{font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow span{font-size:12px;color:var(--mut);white-space:nowrap}
+.big{height:48px!important;font-size:15px}
+
+/* ширины */
+@media (max-width:1180px){.app{grid-template-columns:236px minmax(0,1fr) 316px}.crumb span{display:none}}
+@media (max-width:899px) and (min-width:720px){.app{grid-template-columns:200px minmax(0,1fr) 300px}.hm{display:none}#bPhone,#bQuick{width:34px;padding:0}}
+@media (max-width:719px){
+  html,body{overflow:visible;height:auto}
+  body{overflow-x:clip}
+  :root{--top:52px}
+  .app{display:flex;flex-direction:column;height:auto;padding-bottom:calc(64px + var(--sb))}
+  .bar{order:0}.stage{order:1}.lib{order:2}.insp{order:3}
+  .bar{position:sticky;top:0;z-index:20;height:var(--top);padding:0 10px 0 14px}
+  .crumb,.hm,#mchip span{display:none}
+  #mchip{padding:0 9px}
+  .btn{height:40px}
+  .ico{width:40px}
+  #bPhone,#bQuick{width:40px;padding:0}
+  .stage{position:sticky;top:var(--top);z-index:10;height:min(46svh,470px);border-bottom:1px solid var(--line)}
+  .view{padding:10px 12px}
+  .vtools .btn{height:32px}
+  .vstrip{padding:8px 12px 10px}
+  .vb .vt,.vb canvas{height:44px}
+  .vb{padding:4px}
+  .vb span{font-size:11px}
+  .vstrip>.ps{display:none}
+  .vtools{right:10px;top:10px}
+  .vtags{left:10px;top:10px}
+  .lib,.insp{border:0;overflow:visible;display:none}
+  .app[data-m=lib] .lib{display:flex}
+  .app:not([data-m=lib]) .insp{display:flex}
+  .itabs{display:none}
+  .ioff{position:static}
+  .ibody{overflow:visible}
+  .ifoot{position:sticky;bottom:calc(60px + var(--sb))}
+  .lscroll{overflow:visible;padding:10px 12px 16px}
+  .lhead{padding:14px 12px 0 16px}
+  #plist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .lfoot{border:0;padding:0 12px 16px}
+  .seg button{height:34px}
+  input[type=range]{height:32px}
+  input[type=range]::-webkit-slider-thumb{width:22px;height:22px;margin-top:-10px}
+  .field input,.rrow input{font-size:16px;height:42px}
+  .expv{height:170px}
+  .mtabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(10,10,10,.94);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 8px calc(6px + var(--sb))}
+  .mtabs button{flex:1;height:48px;border:0;background:none;color:var(--mut);font-size:12px;font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:10px}
+  .mtabs button svg{width:20px;height:20px}
+  .mtabs button[aria-selected=true]{color:var(--ink);background:var(--p2)}
+  .empty h1{font-size:26px}
+  .empty p{font-size:14px}
+  .empty svg{width:56px;height:56px}
+  .qr{display:none}
+}
+</style>
+<nav class="mtabs" id="mtabs" aria-label="Разделы">
+  <button type="button" data-m="lib" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="4.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="4.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Фото</button>
+  <button type="button" data-m="edit" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Правка</button>
+  <button type="button" data-m="anim" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m10 9.5 4.5 2.5-4.5 2.5z" fill="currentColor"/></svg>Анимация</button>
+  <button type="button" data-m="exp" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/></svg>Экспорт</button>
+</nav>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="drop" id="dropOv" hidden>Отпусти — фото встанут в очередь</div>
+
+<div class="modal" id="mPhone" hidden role="dialog" aria-modal="true" aria-labelledby="mPhoneT">
+  <div class="card">
+    <h3 id="mPhoneT">Фото с телефона</h3>
+    <p id="mPhoneLead">Снимаешь на iPhone, а правишь здесь. Фото ложатся во «Входящие» слева и сразу встают в работу.</p>
+    <div class="steps" id="mPhoneSteps">
+      <div class="qr" id="qr" aria-label="QR-код ссылки на qapGen"></div>
+      <ol class="ol">
+        <li><div>Наведи камеру iPhone на код или открой ссылку в приложении Claude.<div class="url"><input id="artUrl" readonly aria-label="Ссылка на qapGen"><button class="btn" id="bCopy" type="button">Копировать</button></div></div></li>
+        <li>На телефоне нажми «Отправить на компьютер» и выбери фото из галереи.</li>
+        <li>Через пару секунд они появятся здесь. Хранятся в твоём аккаунте Claude, удаляются кнопкой «Очистить».</li>
+      </ol>
+    </div>
+    <p class="note" id="mPhoneNo" hidden>В этом окне обмен с телефоном недоступен: нужен вход в аккаунт Claude. Открой qapGen по ссылке на claude.ai или в приложении Claude. Пока можно перекинуть фото через AirDrop и бросить их в окно.</p>
+    <div class="cacts"><button class="btn" id="mPhoneX" type="button">Закрыть</button></div>
+  </div>
+</div>
+<div class="modal" id="mAsk" hidden role="dialog" aria-modal="true" aria-labelledby="mAskT">
+  <div class="card" style="width:min(440px,100%)"><h3 id="mAskT"></h3><p id="mAskP"></p>
+    <div class="cacts"><button class="btn" id="mAskNo" type="button">Отмена</button><button class="btn pri" id="mAskYes" type="button">Удалить</button></div></div>
+</div>
+<div class="modal" id="mKeys" hidden role="dialog" aria-modal="true" aria-labelledby="mKeysT">
+  <div class="card" style="width:min(460px,100%)"><h3 id="mKeysT">Клавиши</h3>
+    <div class="keys"><span class="kbd">1 2 3</span><span>вариант кадра</span><span class="kbd">← →</span><span>предыдущее и следующее фото</span><span class="kbd">\</span><span>держи — оригинал</span><span class="kbd">⌘Z</span><span>отменить, с Shift — вернуть</span><span class="kbd">⌘S</span><span>скачать кадр</span><span class="kbd">R</span><span>другой рисунок</span><span class="kbd">?</span><span>эта подсказка</span></div>
+    <div class="cacts"><button class="btn" id="mKeysX" type="button">Понятно</button></div></div>
+</div>
+
+<input id="file" type="file" accept="image/*,.heic,.heif" multiple hidden>
+<input id="fileSend" type="file" accept="image/*,.heic,.heif" multiple hidden>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
